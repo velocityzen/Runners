@@ -1,5 +1,6 @@
 import Dispatch
 import Foundation
+import Synchronization
 
 #if canImport(Darwin)
     import Darwin
@@ -65,8 +66,23 @@ struct Keyboard: Sendable {
                     continuation.finish()
                 }
             }
-            continuation.onTermination = { _ in source.cancel() }
             source.resume()
+            let cancel = SourceCancel(source)
+            continuation.onTermination = { _ in cancel() }
         }
+    }
+}
+
+/// Cancels a dispatch source from whichever thread ends the stream. Linux's Dispatch doesn't
+/// mark sources `Sendable`, so the source is kept behind a lock.
+final class SourceCancel: Sendable {
+    private let source: Mutex<any DispatchSourceRead>
+
+    init(_ source: sending any DispatchSourceRead) {
+        self.source = Mutex(source)
+    }
+
+    func callAsFunction() {
+        source.withLock { $0.cancel() }
     }
 }
