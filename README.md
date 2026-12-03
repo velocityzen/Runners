@@ -95,6 +95,8 @@ Options: `-s/--status` to pick which run statuses to show (default `running`, `q
 
 With `--watch`, a run that finishes stays on screen with how it ended (`✓ success in 3m 12s, 2m ago`, `✗ failure …`, `⊘ cancelled …`) until a newer run of the same workflow on the same branch takes its place, or you stop watching. A run that is re-run shows as active again.
 
+Keys work while watching, listed under the report: `r` clears the finished runs off the screen at once, leaving the active ones, without asking the API again; a run that finishes afterwards shows as usual. `q` quits, as Ctrl-C does. With `--runners`, only `q`. The keys are read only when both input and output are a terminal, so `runners --watch | less` leaves them to the pager.
+
 Statuses mean the same on every service: **queued** waits for a runner; **pending** waits on something else first (a concurrency group, earlier stages, a resource); **waiting** waits for a person or a timer (an approval, a manual job, a delay).
 
 A GitHub job whose labels ask for a runner vendor's machine names the vendor before its runner, or before the labels while it waits: Depot (`depot-…`), Blacksmith (`blacksmith-…`), WarpBuild (`warp-…`), Namespace (`namespace-profile-…`), Ubicloud (`ubicloud…`) or AWS CodeBuild (`codebuild-…`). In `--json` it is the job's `runner_host`.
@@ -300,12 +302,15 @@ case .failure(let error):
 }
 ```
 
-To keep watching, read `watch`, an async sequence built on fp-swift's `withRepeat`. It takes a snapshot when you ask for the next one, waiting `interval` after the one before it finished, however long that took; a failure is an element, not the end, and cancelling your task finishes it. A run that finishes is read once more through `CIService.latest` and stays in later snapshots with its conclusion, until a newer run of the same workflow on the same branch replaces it; `snapshot.activeRuns` and `snapshot.finishedRuns` tell them apart. The repositories are read again every `rescan` (five minutes by default), or after a failure:
+To keep watching, read `watch`, an async sequence built on fp-swift's `withRepeat`. It takes a snapshot when you ask for the next one, waiting `interval` after the one before it finished, however long that took; a failure is an element, not the end, and cancelling your task finishes it. A run that finishes is read once more through `CIService.latest` and stays in later snapshots with its conclusion, until a newer run of the same workflow on the same branch replaces it; `snapshot.activeRuns` and `snapshot.finishedRuns` tell them apart. To drop the finished runs while watching, pass a `FinishedRuns` and call its `clear()`, which also gives the last snapshot without them to show at once. The repositories are read again every `rescan` (five minutes by default), or after a failure:
 
 ```swift
-for await snapshot in monitor.watch(query, every: .seconds(15)) {
+let finished = FinishedRuns()
+for await snapshot in monitor.watch(query, every: .seconds(15), keeping: finished) {
     // Result<StatusSnapshot, RunnersError>
 }
+// elsewhere, while the loop runs:
+let shown = finished.clear()  // StatusSnapshot?, without the finished runs
 ```
 
 `TextReport` renders a snapshot the way the CLI does; `snapshot.json()` encodes it. The network sits behind `HTTPTransport`, so tests and other hosts can supply their own. `ConditionalTransport` adds `ETag`s from an `ETagCache`; `ETagCache.load(from:)` and `save(to:)` keep one in a file between runs.

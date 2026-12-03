@@ -9,6 +9,11 @@ public struct TerminalStyle: Sendable, Equatable {
     public static let plain = TerminalStyle(isColored: false)
     public static let colored = TerminalStyle(isColored: true)
 
+    /// Faint text, for what is there to help rather than to read.
+    public func dim(_ text: String) -> String {
+        paint(text, .dim)
+    }
+
     func paint(_ text: String, _ color: ANSIColor) -> String {
         isColored && !text.isEmpty ? "\u{1B}[\(color.rawValue)m\(text)\u{1B}[0m" : text
     }

@@ -1,0 +1,64 @@
+import RunnersKit
+
+/// A key that does something while watching.
+enum WatchKey: Sendable, Equatable, CaseIterable {
+    /// `r`: forget the finished runs on show, leaving the active ones.
+    case clearFinished
+    /// `q`: stop watching, as Ctrl-C does.
+    case quit
+
+    /// The key for a byte typed, either case, or nil for one that does nothing.
+    init?(_ byte: UInt8) {
+        switch byte {
+            case UInt8(ascii: "r"), UInt8(ascii: "R"): self = .clearFinished
+            case UInt8(ascii: "q"), UInt8(ascii: "Q"): self = .quit
+            default: return nil
+        }
+    }
+
+    /// `r clear finished`, for the line of keys under a watch.
+    var hint: String {
+        switch self {
+            case .clearFinished: "r clear finished"
+            case .quit: "q quit"
+        }
+    }
+}
+
+/// What a watch reacts to: a refresh, or a key.
+enum WatchEvent<Snapshot: Sendable>: Sendable {
+    case refreshed(Result<Snapshot, RunnersError>)
+    case pressed(WatchKey)
+}
+
+/// Hands each refresh, and each of `keys` in the bytes `typed`, to `handle`, in the order they
+/// come, until `handle` returns false or the task is cancelled. Then stops the refreshes and
+/// the typing, and returns once they have stopped.
+func watching<Snapshot: Sendable>(
+    _ refreshes: some AsyncSequence<Result<Snapshot, RunnersError>, Never> & Sendable,
+    typed: AsyncStream<UInt8>?,
+    keys: Set<WatchKey>,
+    _ handle: (WatchEvent<Snapshot>) async -> Bool
+) async {
+    let (events, continuation) = AsyncStream.makeStream(of: WatchEvent<Snapshot>.self)
+    await withDiscardingTaskGroup { group in
+        group.addTask {
+            for await result in refreshes {
+                continuation.yield(.refreshed(result))
+            }
+        }
+        if let typed {
+            group.addTask {
+                for await byte in typed {
+                    if let key = WatchKey(byte), keys.contains(key) {
+                        continuation.yield(.pressed(key))
+                    }
+                }
+            }
+        }
+        for await event in events {
+            guard await handle(event) else { break }
+        }
+        group.cancelAll()
+    }
+}

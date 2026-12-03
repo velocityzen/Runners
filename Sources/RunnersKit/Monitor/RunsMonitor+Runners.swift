@@ -23,7 +23,7 @@ extension RunsMonitor {
     public func watchRunners(
         _ query: StatusQuery,
         every interval: Duration
-    ) -> some AsyncSequence<Result<RunnersSnapshot, RunnersError>, Never> {
+    ) -> some AsyncSequence<Result<RunnersSnapshot, RunnersError>, Never> & Sendable {
         withRepeat(interval: interval, from: .finish) { await runners(query) }
     }
 }

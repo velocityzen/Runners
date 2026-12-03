@@ -52,6 +52,11 @@ struct Output: Sendable {
         return "\(error.localizedDescription)\n\nRetrying… (last attempt \(time))"
     }
 
+    /// `r clear finished · q quit`, dim, for the keys a watch reacts to.
+    func hint(_ keys: [WatchKey]) -> String {
+        report.style.dim(keys.map(\.hint).joined(separator: " · "))
+    }
+
     var report: TextReport {
         report(at: Date())
     }

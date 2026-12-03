@@ -7,6 +7,8 @@ struct WatchHistory: Sendable {
     private(set) var unfinished: [String: ActiveRun] = [:]
     /// Finished runs still on show.
     private(set) var finished: [ActiveRun] = []
+    /// The last snapshot as it was taken, without the finished runs.
+    private(set) var latest: StatusSnapshot?
 
     /// Runs that were unfinished and are not among the snapshot's: they ended, or left the
     /// statuses asked for.
@@ -33,7 +35,15 @@ struct WatchHistory: Sendable {
             uniquingKeysWith: { new, _ in new }
         )
         finished = Self.onShow(finished + justFinished, besides: snapshot.runs)
+        latest = snapshot
         return snapshot.with(runs: ActiveRun.ordered(snapshot.runs + finished))
+    }
+
+    /// Forgets the finished runs on show and gives the last snapshot without them, or nil
+    /// before the first. Runs still unfinished are kept, so one that finishes later shows.
+    mutating func clearFinished() -> StatusSnapshot? {
+        finished = []
+        return latest.map { $0.with(runs: ActiveRun.ordered($0.runs)) }
     }
 
     /// Finished runs that are not running again and that no newer run of theirs replaced.

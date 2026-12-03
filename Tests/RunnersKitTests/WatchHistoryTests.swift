@@ -94,6 +94,44 @@ struct WatchHistoryTests {
         #expect(history.finished.isEmpty)
     }
 
+    @Test("clears the finished runs on show, and still shows a run that finishes later")
+    func clearFinished() {
+        var history = WatchHistory()
+        #expect(history.clearFinished() == nil)
+        let (done, going, later) = (active(7), active(8, branch: "dev"), active(9, branch: "fix"))
+        _ = history.record(snapshot([done, going, later]), ended: [])
+        let before = history.record(
+            snapshot([going, later]),
+            ended: [(done, .success(finished(done)))]
+        )
+        #expect(Set(before.runs.map(\.id)) == [done.id, going.id, later.id])
+
+        let cleared = history.clearFinished()
+        #expect(Set(cleared?.runs.map(\.id) ?? []) == [going.id, later.id])
+        #expect(history.finished.isEmpty)
+        #expect(history.record(snapshot([going, later]), ended: []).runs.count == 2)
+
+        let after = history.record(snapshot([going]), ended: [(later, .success(finished(later)))])
+        #expect(Set(after.runs.map(\.id)) == [going.id, later.id])
+    }
+
+    @Test("lets the reader clear the finished runs while it watches")
+    func clearWhileWatching() async throws {
+        let run = active(7)
+        let service = EndingService(first: run, last: finished(run))
+        let finishedRuns = FinishedRuns()
+        var snapshots = RunsMonitor(service: service)
+            .watch(StatusQuery(), every: .zero, keeping: finishedRuns)
+            .makeAsyncIterator()
+        _ = await snapshots.next(isolation: #isolation)
+        let ended = try #require(await snapshots.next(isolation: #isolation)).get()
+        #expect(ended.runs.map(\.run.status) == [.completed])
+
+        #expect(try #require(finishedRuns.clear()).runs.isEmpty)
+        #expect(try #require(await snapshots.next(isolation: #isolation)).get().runs.isEmpty)
+        #expect(service.latestReads == 1)
+    }
+
     @Test("reads a run once more when it drops out, and keeps it in the watch")
     func watch() async {
         let run = active(7)

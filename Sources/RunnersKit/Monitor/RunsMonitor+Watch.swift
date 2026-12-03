@@ -14,17 +14,22 @@ extension RunsMonitor {
     /// same workflow on the same branch replaces it. The sequence finishes when the reading
     /// task is cancelled.
     ///
+    /// The finished runs are kept in `finished`, which the reader can clear while it reads, to
+    /// leave only the active runs on show.
+    ///
     /// The sequence keeps one scope and one history, so read it in one loop: a second loop
     /// over the same sequence would share them. For another loop, call `watch` again.
     public func watch(
         _ query: StatusQuery,
         every interval: Duration,
-        rescan: Duration = .seconds(300)
-    ) -> some AsyncSequence<Result<StatusSnapshot, RunnersError>, Never> {
+        rescan: Duration = .seconds(300),
+        keeping finished: FinishedRuns = FinishedRuns()
+    ) -> some AsyncSequence<Result<StatusSnapshot, RunnersError>, Never> & Sendable {
         let state = WatchState(
             monitor: self,
             query: query,
-            rescan: rescan
+            rescan: rescan,
+            finished: finished
         )
 
         return withRepeat(interval: interval, from: .finish) { await state.next() }
@@ -43,35 +48,45 @@ extension RunsMonitor {
     }
 }
 
-/// What a watch keeps between snapshots: the scope, reused for a while, and the runs it saw
-/// finish, through a ``WatchHistory``.
-///
-/// `withRepeat` never starts a call before the last one returns, so nothing changes the state
-/// between a read and the write after it. The lock is there only because the call is
-/// `@Sendable`; it is never held across an `await`.
-final class WatchState: Sendable {
-    struct Kept {
-        var scope: ReadScope?
-        var history = WatchHistory()
-    }
+/// The runs a watch saw finish and keeps on show, which its reader can clear while it watches.
+public final class FinishedRuns: Sendable {
+    let history = Mutex(WatchHistory())
 
+    public init() {}
+
+    /// Forgets the finished runs on show and gives the last snapshot without them, to show at
+    /// once, or nil before the first. A run that finishes afterwards shows as usual.
+    public func clear() -> StatusSnapshot? {
+        history.withLock { $0.clearFinished() }
+    }
+}
+
+/// What a watch keeps between snapshots: the scope, reused for a while, and the runs it saw
+/// finish, in ``FinishedRuns``.
+///
+/// `withRepeat` never starts a call before the last one returns, so only a clear can change
+/// the history between a read and the write after it, and it only drops finished runs: the
+/// runs read as finished in between still show. The locks are never held across an `await`.
+final class WatchState: Sendable {
     let monitor: RunsMonitor
     let query: StatusQuery
     let rescan: Duration
-    private let kept = Mutex(Kept())
+    let finished: FinishedRuns
+    private let scope = Mutex<ReadScope?>(nil)
 
-    init(monitor: RunsMonitor, query: StatusQuery, rescan: Duration) {
+    init(monitor: RunsMonitor, query: StatusQuery, rescan: Duration, finished: FinishedRuns) {
         self.monitor = monitor
         self.query = query
         self.rescan = rescan
+        self.finished = finished
     }
 
     /// A snapshot, with the runs that finished since the last one still on show.
     func next() async -> Result<StatusSnapshot, RunnersError> {
         await snapshot().mapAsync { snapshot in
-            let ended = kept.withLock { $0.history.ended(in: snapshot) }
+            let ended = finished.history.withLock { $0.ended(in: snapshot) }
             let latest = await monitor.latest(of: ended, query: query)
-            return kept.withLock { $0.history.record(snapshot, ended: latest) }
+            return finished.history.withLock { $0.record(snapshot, ended: latest) }
         }
     }
 
@@ -82,12 +97,12 @@ final class WatchState: Sendable {
         let snapshot = await scope.flatMapAsync { read in
             await monitor.snapshot(query, in: read.scope)
         }
-        kept.withLock { $0.scope = snapshot.isSuccess ? try? scope.get() : nil }
+        self.scope.withLock { $0 = snapshot.isSuccess ? try? scope.get() : nil }
         return snapshot
     }
 
     func currentScope(at now: Date) async -> Result<ReadScope, RunnersError> {
-        if let scope = kept.withLock({ $0.scope }), scope.isFresh(at: now, within: rescan) {
+        if let scope = scope.withLock({ $0 }), scope.isFresh(at: now, within: rescan) {
             return .success(scope)
         }
         return await monitor.service.scope(for: query)
