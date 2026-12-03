@@ -25,19 +25,22 @@ enum WatchKey: Sendable, Equatable, CaseIterable {
     }
 }
 
-/// What a watch reacts to: a refresh, or a key.
+/// What a watch reacts to: a refresh, a key, or going on after being stopped (Ctrl-Z, then
+/// `fg`).
 enum WatchEvent<Snapshot: Sendable>: Sendable {
     case refreshed(Result<Snapshot, RunnersError>)
     case pressed(WatchKey)
+    case continued
 }
 
-/// Hands each refresh, and each of `keys` in the bytes `typed`, to `handle`, in the order they
-/// come, until `handle` returns false or the task is cancelled. Then stops the refreshes and
-/// the typing, and returns once they have stopped.
+/// Hands each refresh, each of `keys` in the bytes `typed`, and each signal in `continues`, to
+/// `handle`, in the order they come, until `handle` returns false or the task is cancelled.
+/// Then stops them all, and returns once they have stopped.
 func watching<Snapshot: Sendable>(
     _ refreshes: some AsyncSequence<Result<Snapshot, RunnersError>, Never> & Sendable,
     typed: AsyncStream<UInt8>?,
     keys: Set<WatchKey>,
+    continues: AsyncStream<Int32>? = nil,
     _ handle: (WatchEvent<Snapshot>) async -> Bool
 ) async {
     let (events, continuation) = AsyncStream.makeStream(of: WatchEvent<Snapshot>.self)
@@ -53,6 +56,13 @@ func watching<Snapshot: Sendable>(
                     if let key = WatchKey(byte), keys.contains(key) {
                         continuation.yield(.pressed(key))
                     }
+                }
+            }
+        }
+        if let continues {
+            group.addTask {
+                for await _ in continues {
+                    continuation.yield(.continued)
                 }
             }
         }

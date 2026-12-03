@@ -120,6 +120,8 @@ struct StatusCommand: AsyncParsableCommand {
     }
 
     func run() async throws {
+        // Before anything starts a program that could inherit the terminal's token.
+        let resume = TerminalResume.fromEnvironment(command: .current)
         let settings = try await Settings.load(
             overrides,
             configFile: configFile,
@@ -138,7 +140,8 @@ struct StatusCommand: AsyncParsableCommand {
             ),
             status: TerminalStatus(enabled: settings.display.reportsProgramStatus),
             cache: cache,
-            listsRunners: runners
+            listsRunners: runners,
+            resume: watch ? resume : nil
         )
         let watches = watch
         let signals = await processSignals([SIGINT, SIGTERM])
@@ -153,7 +156,11 @@ struct StatusCommand: AsyncParsableCommand {
         )
 
         // Only the signals can fail, so the session always gives a value.
-        switch ending.getOrElse({ _ in .finished(.success(())) }) {
+        let ended = ending.getOrElse({ _ in .finished(.success(())) })
+        if watches, ended.isEndedByUser {
+            resume.clear()
+        }
+        switch ended {
             case .finished(let result):
                 try result.get()
             case .interrupted(let signal):

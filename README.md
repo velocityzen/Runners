@@ -131,6 +131,8 @@ That is one request per hundred runners (two for a GitHub organization), one per
 
 `--no-program-status`, or `program_status=false`, turns it off.
 
+A watch also tells the terminal how to start it again when the terminal restores its session, with the [Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume) (OSC 7577). A terminal that supports it sets `OSC7577_TOKEN`; without it, nothing is sent. The report is the command as you ran it: `runners` by name stays a name looked up on `PATH`, a relative path such as `./.build/debug/runners` becomes absolute, and it runs in the same directory, where `.runners` and `.env` are read. It is sent when the watch starts and again after Ctrl-Z and `fg`. `q` and Ctrl-C clear it, since you ended the watch; `SIGTERM`, `SIGHUP` or a closed terminal leave it, as that is when resuming matters. `runners` removes the token from its environment before anything else, so `gh`, `aws` and `nsc` never get it. A one-off check sends nothing.
+
 ### Tokens
 
 - **GitHub:** the first of `GH_TOKEN`, `GITHUB_TOKEN`, or the token of a signed-in [GitHub CLI](https://cli.github.com) (`gh auth token`). Private repositories need the classic `repo` scope, or a fine-grained token with Actions (read). For GitHub Enterprise, pass `--api-url https://ghe.example.com/api/v3` or set `GITHUB_API_URL`.

@@ -1,6 +1,7 @@
 import FP
 import Foundation
 import OSC
+import ProcessSignals
 import RunnersKit
 
 /// One `runners status`: a check, or a watch, shown on screen and reported to the terminal.
@@ -12,6 +13,8 @@ struct StatusSession: Sendable {
     let cache: ResponseCache
     /// Shows the runners instead of the runs.
     var listsRunners = false
+    /// Tells the terminal how to start the watch again.
+    var resume: TerminalResume?
 
     /// Takes one snapshot and prints it.
     func check() async -> Ending {
@@ -41,11 +44,14 @@ struct StatusSession: Sendable {
         var saved = false
         var shown: StatusSnapshot?
         var failure: RunnersError?
+        var drawn: String?
         let finished = FinishedRuns()
         let keys: [WatchKey] = [.clearFinished, .quit]
+        let continues = await processSignals([SIGCONT])
 
         await Keyboard.reading { keyboard in
             let hint = keyboard.map { _ in output.hint(keys) }
+            resume?.report()
             await watching(
                 monitor.watch(
                     settings.query,
@@ -53,11 +59,13 @@ struct StatusSession: Sendable {
                     keeping: finished
                 ),
                 typed: keyboard?.bytes,
-                keys: Set(keys)
+                keys: Set(keys),
+                continues: continues
             ) { event in
                 switch event {
                     case .refreshed(let result):
-                        Screen.redraw(output.screen(for: result, shown: shown), hint: hint)
+                        drawn = output.screen(for: result, shown: shown)
+                        drawn.map { Screen.redraw($0, hint: hint) }
                         shown = (try? result.get()) ?? shown
                         failure = result.match({ _ in nil }, { $0 })
                         status.send(records.update(result))
@@ -70,10 +78,13 @@ struct StatusSession: Sendable {
                         shown = cleared
                         let result: Result<StatusSnapshot, RunnersError> =
                             failure.map { .failure($0) } ?? .success(cleared)
-                        Screen.redraw(output.screen(for: result, shown: cleared), hint: hint)
+                        drawn = output.screen(for: result, shown: cleared)
+                        drawn.map { Screen.redraw($0, hint: hint) }
                         status.send(records.update(result))
                     case .pressed(.quit):
                         return false
+                    case .continued:
+                        continueWatching(keyboard, redrawing: drawn, hint: hint)
                 }
                 return true
             }
@@ -98,18 +109,23 @@ struct StatusSession: Sendable {
         var records = StatusRecords()
         var saved = false
         var shown: RunnersSnapshot?
+        var drawn: String?
         let keys: [WatchKey] = [.quit]
+        let continues = await processSignals([SIGCONT])
 
         await Keyboard.reading { keyboard in
             let hint = keyboard.map { _ in output.hint(keys) }
+            resume?.report()
             await watching(
                 monitor.watchRunners(settings.query, every: .seconds(settings.display.interval)),
                 typed: keyboard?.bytes,
-                keys: Set(keys)
+                keys: Set(keys),
+                continues: continues
             ) { event in
                 switch event {
                     case .refreshed(let result):
-                        Screen.redraw(output.screen(forRunners: result, shown: shown), hint: hint)
+                        drawn = output.screen(forRunners: result, shown: shown)
+                        drawn.map { Screen.redraw($0, hint: hint) }
                         shown = (try? result.get()) ?? shown
                         status.send(records.update(runners: result))
                         if !saved, result.isSuccess {
@@ -119,10 +135,22 @@ struct StatusSession: Sendable {
                         return true
                     case .pressed(let key):
                         return key != .quit
+                    case .continued:
+                        continueWatching(keyboard, redrawing: drawn, hint: hint)
+                        return true
                 }
             }
         }
         cache.save()
         return .finished(.success(()))
+    }
+
+    /// After a stop (Ctrl-Z, then `fg`): takes the keys again, in case the shell put the
+    /// terminal back the way it likes, tells the terminal how to resume again, as the protocol
+    /// asks, and redraws what was on screen.
+    func continueWatching(_ keyboard: Keyboard?, redrawing drawn: String?, hint: String?) {
+        keyboard?.takeKeys()
+        resume?.report()
+        drawn.map { Screen.redraw($0, hint: hint) }
     }
 }

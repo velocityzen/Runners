@@ -43,6 +43,8 @@ struct WatchKeysTests {
                 case .pressed(.quit):
                     seen.append("q")
                     return false
+                case .continued:
+                    seen.append("continued")
             }
             return true
         }
