@@ -1,5 +1,5 @@
 import Foundation
-import ProgramStatus
+import OSC
 import RunnersKit
 
 /// What `runners` tells the terminal through the Program Status Protocol (OSC 7501).

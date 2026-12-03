@@ -120,7 +120,7 @@ That is one request per hundred runners (two for a GitHub organization), one per
 
 ### Terminal status
 
-`runners` reports what it is doing to the terminal with the [Program Status Protocol](https://www.superlogical.com/rex/docs/build/program-status) (OSC 7501), through [ProgramStatus](https://github.com/velocityzen/ProgramStatus). A terminal that knows the protocol shows it; others ignore it. Reports go to the controlling terminal, so `--json` and pipes stay clean.
+`runners` reports what it is doing to the terminal with the [Program Status Protocol](https://www.superlogical.com/rex/docs/build/program-status) (OSC 7501), through [OperatingSystemCommands](https://github.com/velocityzen/OperatingSystemCommands). A terminal that knows the protocol shows it; others ignore it. Reports go to the controlling terminal, so `--json` and pipes stay clean.
 
 - A check is **working** while it runs, then **done** with a summary, or **error**.
 - With `--watch --runners`, only the root record is sent: **working** while a runner is busy, **idle** otherwise, **error** when a refresh fails.

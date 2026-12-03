@@ -1,6 +1,6 @@
 import FP
 import Foundation
-import ProgramStatus
+import OSC
 import RunnersKit
 
 /// One `runners status`: a check, or a watch, shown on screen and reported to the terminal.

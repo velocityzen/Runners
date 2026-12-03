@@ -1,5 +1,5 @@
 {
-  "originHash" : "d00b24553e28eac9715703ce6966a70d683d4d39c723c69416827d1539d45bbe",
+  "originHash" : "df18d267f3fa38e3e31717b7f4259aabc42e52eed55259d2a764d553fe794386",
   "pins" : [
     {
       "identity" : "fp-swift",
@@ -38,12 +38,12 @@
       }
     },
     {
-      "identity" : "programstatus",
+      "identity" : "operatingsystemcommands",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/velocityzen/ProgramStatus",
+      "location" : "https://github.com/velocityzen/OperatingSystemCommands",
       "state" : {
-        "revision" : "e1a5839a8bc676e7999584151cab82c76980aff9",
-        "version" : "0.4.1"
+        "revision" : "67fba616414def3d84cb624c8037622f546d5f6f",
+        "version" : "0.5.0"
       }
     },
     {

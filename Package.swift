@@ -14,7 +14,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-system", from: "1.6.0"),
         .package(url: "https://github.com/velocityzen/fp-swift", from: "4.8.0"),
         .package(url: "https://github.com/velocityzen/fp-swift-service", from: "0.2.1"),
-        .package(url: "https://github.com/velocityzen/ProgramStatus", from: "0.4.1"),
+        .package(url: "https://github.com/velocityzen/OperatingSystemCommands", from: "0.5.0"),
         .package(url: "https://github.com/velocityzen/fp-swift-pipe", from: "2.5.0"),
         .package(url: "https://github.com/swiftlang/swift-subprocess", from: "1.0.2"),
         .package(url: "https://github.com/apple/swift-crypto", from: "5.1.1"),
@@ -45,7 +45,7 @@ let package = Package(
                 .product(name: "SystemPackage", package: "swift-system"),
                 .product(name: "FP", package: "fp-swift"),
                 .product(name: "ProcessSignals", package: "fp-swift-service"),
-                .product(name: "ProgramStatus", package: "ProgramStatus"),
+                .product(name: "OperatingSystemCommands", package: "OperatingSystemCommands"),
             ],
             swiftSettings: callerIsolation
         ),

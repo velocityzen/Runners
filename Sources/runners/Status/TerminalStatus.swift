@@ -1,4 +1,4 @@
-import ProgramStatus
+import OSC
 
 /// Sends reports to the controlling terminal, when that is turned on. Reporting is
 /// best-effort: without a terminal, or with one that does not know the protocol, nothing
