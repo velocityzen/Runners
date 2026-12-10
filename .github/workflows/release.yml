@@ -46,35 +46,22 @@ jobs:
       # Blank lines alone are no notes.
       - name: Check release.md
         id: notes
-        uses: velocityzen/actions/release-notes@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/release-notes@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
         with:
           required: "false"
 
-      # Whether each secret is set, never its value.
+      # Whether each secret is set, never its value. All five sign the
+      # release; none ships it unsigned, with a warning; some is an error.
       - name: Check the signing secrets
         id: secrets
         if: steps.notes.outputs.found == 'true'
-        env:
-          HAS_DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 != '' }}
-          HAS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD != '' }}
-          HAS_NOTARY_KEY: ${{ secrets.NOTARY_KEY != '' }}
-          HAS_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID != '' }}
-          HAS_NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER != '' }}
-        run: |
-          MISSING=()
-          for NAME in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER; do
-            HAS="HAS_$NAME"
-            if [ "${!HAS}" != "true" ]; then MISSING+=("$NAME"); fi
-          done
-          if [ "${#MISSING[@]}" -eq 0 ]; then
-            echo "sign=true" >> "$GITHUB_OUTPUT"
-          elif [ "${#MISSING[@]}" -eq 5 ]; then
-            echo "::warning title=Not signed::The repository has no signing secrets, so runners ships unsigned and not notarized."
-            echo "sign=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "::error title=Signing secrets missing::Set ${MISSING[*]} too, or none of the signing secrets."
-            exit 1
-          fi
+        uses: velocityzen/actions/signing-secrets@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
+        with:
+          developer-id-p12: ${{ secrets.DEVELOPER_ID_P12 != '' }}
+          developer-id-p12-password: ${{ secrets.DEVELOPER_ID_P12_PASSWORD != '' }}
+          notary-key: ${{ secrets.NOTARY_KEY != '' }}
+          notary-key-id: ${{ secrets.NOTARY_KEY_ID != '' }}
+          notary-issuer: ${{ secrets.NOTARY_ISSUER != '' }}
 
   # When a change touches .github, zizmor audits the workflows and actions
   # first; the build and publish jobs wait for it.
@@ -82,7 +69,7 @@ jobs:
     name: zizmor
     needs: notes
     if: needs.notes.outputs.found == 'true'
-    uses: velocityzen/actions/.github/workflows/zizmor.yml@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+    uses: velocityzen/actions/.github/workflows/zizmor.yml@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
 
   build:
     name: Test and build
@@ -100,12 +87,12 @@ jobs:
           persist-credentials: false
 
       - name: Set up Swift
-        uses: velocityzen/actions/setup-swift@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/setup-swift@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
         with:
           swift-version: "6.4"
 
       - name: Test
-        uses: velocityzen/actions/swift-test@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/swift-test@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
 
       # After the tests, which expect "dev".
       - name: Stamp the version
@@ -154,7 +141,7 @@ jobs:
       # A keychain of its own, which the last step deletes.
       - name: Import the Developer ID
         id: keychain
-        uses: velocityzen/actions/macos-keychain@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/macos-keychain@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
         with:
           p12: ${{ secrets.DEVELOPER_ID_P12 }}
           password: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
@@ -162,7 +149,7 @@ jobs:
       # A bare binary's identifier would be its file name; it's the
       # reverse-DNS one instead.
       - name: Sign
-        uses: velocityzen/actions/codesign@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/codesign@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
         with:
           paths: bin/runners
           identity: ${{ steps.keychain.outputs.identity }}
@@ -172,7 +159,7 @@ jobs:
       # A bare binary can't be stapled, so Gatekeeper looks the ticket up
       # online. NOTARY_KEY is the .p8's text, or the .p8 in base64.
       - name: Notarize
-        uses: velocityzen/actions/notarize@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/notarize@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
         with:
           path: bin/runners
           key: ${{ secrets.NOTARY_KEY }}
@@ -218,14 +205,14 @@ jobs:
           persist-credentials: false
 
       - name: Test
-        uses: velocityzen/actions/swift-test@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/swift-test@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
 
       - name: Stamp the version
         run: .github/scripts/stamp-version.sh "$TAG"
 
       # The SDK's SHA-256 is checked before it's installed.
       - name: Install the Static Linux SDK
-        uses: velocityzen/actions/swift-sdk@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/swift-sdk@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
         with:
           url: ${{ env.SDK_URL }}
           sha256: ${{ env.SDK_SHA256 }}
@@ -316,7 +303,7 @@ jobs:
       # branch: only while it's the file this tag released, so notes already
       # written for the next release stay.
       - name: Publish
-        uses: velocityzen/actions/github-release@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/github-release@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
         with:
           tag: ${{ github.ref_name }}
           files: dist/*

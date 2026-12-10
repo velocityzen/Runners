@@ -20,7 +20,7 @@ jobs:
   # first; every other job waits for it.
   zizmor:
     name: zizmor
-    uses: velocityzen/actions/.github/workflows/zizmor.yml@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+    uses: velocityzen/actions/.github/workflows/zizmor.yml@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
 
   lint:
     name: Lint
@@ -34,7 +34,7 @@ jobs:
 
       # swift-format comes with the toolchain, so it is pinned with it.
       - name: Set up Swift
-        uses: velocityzen/actions/setup-swift@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/setup-swift@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
         with:
           swift-version: "6.4"
 
@@ -58,7 +58,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Swift
-        uses: velocityzen/actions/setup-swift@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/setup-swift@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
         with:
           swift-version: "6.4"
 
@@ -69,7 +69,7 @@ jobs:
         run: swift build -v
 
       - name: Test
-        uses: velocityzen/actions/swift-test@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/swift-test@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
 
       # The command line parses and its help renders: the cheapest check that
       # the binary a release would ship starts at all.
@@ -104,7 +104,7 @@ jobs:
         run: swift build -v
 
       - name: Test
-        uses: velocityzen/actions/swift-test@426601562c7cafcb311b41c60fa1dfac6629fe86 # v1.0.0
+        uses: velocityzen/actions/swift-test@b20afd382ff553ba3b801cf7b391f6f3a62ba34c # v1.1.0
 
       - name: Run runners --help
         run: swift run runners --help
