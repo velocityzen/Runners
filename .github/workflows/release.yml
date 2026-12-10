@@ -61,14 +61,14 @@ jobs:
         id: secrets
         if: steps.notes.outputs.found == 'true'
         env:
-          HAS_MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE != '' }}
-          HAS_MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD != '' }}
+          HAS_DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 != '' }}
+          HAS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD != '' }}
           HAS_NOTARY_KEY: ${{ secrets.NOTARY_KEY != '' }}
           HAS_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID != '' }}
-          HAS_NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID != '' }}
+          HAS_NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER != '' }}
         run: |
           MISSING=()
-          for NAME in MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+          for NAME in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER; do
             HAS="HAS_$NAME"
             if [ "${!HAS}" != "true" ]; then MISSING+=("$NAME"); fi
           done
@@ -157,43 +157,54 @@ jobs:
       - name: Make it executable
         run: chmod +x bin/runners
 
-      # A keychain of its own, which the last step deletes.
+      # A keychain of its own, which the last step deletes. A bare binary's
+      # identifier would be its file name; it's the reverse-DNS one instead.
       - name: Sign
         env:
-          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
         run: |
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
           KEYCHAIN_PASSWORD=$(openssl rand -base64 24)
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           security set-keychain-settings -lut 3600 "$KEYCHAIN"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          printf '%s' "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          printf '%s' "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
           rm "$RUNNER_TEMP/certificate.p12"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
           read -r -d '' -a SEARCH < <(security list-keychains -d user | tr -d '"') || true
           security list-keychains -d user -s "$KEYCHAIN" "${SEARCH[@]}"
           IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/"Developer ID Application: / { print $2; exit }')
           if [ -z "$IDENTITY" ]; then
-            echo "::error::MACOS_CERTIFICATE has no Developer ID Application certificate with its private key."
+            echo "::error::DEVELOPER_ID_P12 has no Developer ID Application certificate with its private key."
             exit 1
           fi
-          codesign --force --sign "$IDENTITY" --keychain "$KEYCHAIN" --options runtime --timestamp bin/runners
+          codesign --force --sign "$IDENTITY" --keychain "$KEYCHAIN" --identifier com.2dubs.runners \
+            --options runtime --timestamp bin/runners
           codesign --verify --strict --verbose=2 bin/runners
-          codesign --display --verbose=2 bin/runners 2>&1 | grep -E '^(Authority|TeamIdentifier|Timestamp|Runtime Version)='
+          codesign --display --verbose=2 bin/runners 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier|Timestamp|Runtime Version)='
 
       # notarytool takes a zip, not a bare binary; and a bare binary can't be
-      # stapled, so Gatekeeper looks the ticket up online.
+      # stapled, so Gatekeeper looks the ticket up online. NOTARY_KEY is the
+      # .p8's text, or the .p8 in base64.
       - name: Notarize
         env:
           NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
         run: |
           KEY="$RUNNER_TEMP/notary.p8"
-          printf '%s\n' "$NOTARY_KEY" > "$KEY"
-          AUTH=(--key "$KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID")
+          if grep -q 'BEGIN PRIVATE KEY' <<< "$NOTARY_KEY"; then
+            printf '%s\n' "$NOTARY_KEY" > "$KEY"
+          else
+            printf '%s' "$NOTARY_KEY" | base64 --decode > "$KEY" 2> /dev/null || true
+          fi
+          if ! openssl pkey -in "$KEY" -noout 2> /dev/null; then
+            echo "::error::NOTARY_KEY isn't a .p8's text, nor a .p8 in base64."
+            exit 1
+          fi
+          AUTH=(--key "$KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
           ditto -c -k --norsrc --noextattr bin/runners "$RUNNER_TEMP/runners.zip"
           xcrun notarytool submit "$RUNNER_TEMP/runners.zip" "${AUTH[@]}" \
             --wait --timeout 30m --output-format json > "$RUNNER_TEMP/notary.json" || true

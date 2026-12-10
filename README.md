@@ -332,8 +332,8 @@ The macOS build is signed and notarized when all five of these secrets are set. 
 
 | Secret | Holds |
 |---|---|
-| `MACOS_CERTIFICATE` | the Developer ID Application `.p12`, in base64 |
-| `MACOS_CERTIFICATE_PASSWORD` | its export password |
-| `NOTARY_KEY` | an App Store Connect API key's `AuthKey_….p8` text |
+| `DEVELOPER_ID_P12` | the Developer ID Application `.p12`, in base64 |
+| `DEVELOPER_ID_P12_PASSWORD` | its export password |
+| `NOTARY_KEY` | an App Store Connect API key's `AuthKey_….p8`, its text or in base64 |
 | `NOTARY_KEY_ID` | that key's ID |
-| `NOTARY_ISSUER_ID` | the issuer ID |
+| `NOTARY_ISSUER` | the issuer ID |
