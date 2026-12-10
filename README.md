@@ -76,7 +76,7 @@ curl -fsSL https://github.com/velocityzen/Runners/releases/latest/download/runne
 tar -xzf runners-macos-arm64.tar.gz && mv runners /usr/local/bin/
 ```
 
-The binary isn't notarized. If you downloaded it with a browser, run `xattr -d com.apple.quarantine runners` first.
+It's signed and notarized, so Gatekeeper lets it run, downloaded with a browser too.
 
 **Linux** (needs CA certificates):
 
