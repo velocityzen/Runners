@@ -15,6 +15,15 @@ struct LinkHeaderTests {
         )
     }
 
+    @Test("keeps , and ; in a link's URL and in quoted values, as RFC 8288 allows")
+    func delimiters() {
+        let next = "https://api.github.com/search/issues?q=a,b;c&page=2"
+        let header =
+            #"<https://x.test/1>; title="a, <b>; c"; rel=prev, <"# + next
+            + #">; REL="last NEXT""#
+        #expect(LinkHeader.next(in: header)?.absoluteString == next)
+    }
+
     @Test("has no next page on the last page or without a header")
     func last() {
         #expect(LinkHeader.next(in: #"<https://api.github.com/x?page=1>; rel="first""#) == nil)

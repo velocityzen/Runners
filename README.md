@@ -244,7 +244,7 @@ No service has an account-wide "active runs" endpoint, so `runners` takes three 
 2. Ask each one for its unfinished runs.
 3. Read their jobs.
 
-A watch re-reads the repository list every five minutes. When a run drops out, the watch reads it once more to learn how it ended. Transient failures are retried with backoff, honoring `Retry-After`.
+A watch re-reads the repository list every five minutes. When a run drops out, the watch reads it once more to learn how it ended. If the run is still in a status the watch asks for, the list missed it, and the run stays for one more check. Transient failures are retried with backoff, honoring `Retry-After`.
 
 | Service | Requests per check |
 |---|---|

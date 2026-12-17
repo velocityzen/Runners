@@ -63,9 +63,40 @@ struct WatchHistoryTests {
     func leftStatuses() {
         var history = WatchHistory()
         let run = active(7)
+        _ = history.record(snapshot([run]), ended: [], asking: [.running])
+        let queued = ActiveRun(repository: run.repository, run: run.run.with(status: .queued))
+        let shown = history.record(
+            snapshot([]),
+            ended: [(run, .success(queued))],
+            asking: [.running]
+        )
+        #expect(shown.runs.isEmpty)
+        #expect(history.unfinished.isEmpty)
+    }
+
+    /// GitHub lists a repository's runs with one request per status, so a run that goes from
+    /// queued to running between two of them is in neither.
+    @Test("shows a run the listing missed, and how it ended when it finishes before the next")
+    func missedByListing() {
+        var history = WatchHistory()
+        let run = active(7)
         _ = history.record(snapshot([run]), ended: [])
+        let missed = history.record(snapshot([]), ended: [(run, .success(run))])
+        #expect(missed.runs == [run])
+        let ended = finished(run)
+        let shown = history.record(snapshot([]), ended: [(run, .success(ended))])
+        #expect(shown.runs == [ended])
+    }
+
+    @Test("drops a run the listing missed twice in a row, as one it leaves out on purpose")
+    func missedTwice() {
+        var history = WatchHistory()
+        let run = active(7)
+        _ = history.record(snapshot([run]), ended: [])
+        _ = history.record(snapshot([]), ended: [(run, .success(run))])
         #expect(history.record(snapshot([]), ended: [(run, .success(run))]).runs.isEmpty)
         #expect(history.unfinished.isEmpty)
+        #expect(history.clearFinished()?.runs.isEmpty == true)
     }
 
     @Test("replaces a finished run with a newer run of the same workflow on the same branch")
@@ -184,6 +215,26 @@ struct WatchHistoryTests {
 
 extension Run {
     func with(branch: String) -> Run {
+        Run(
+            id: id,
+            name: name,
+            title: title,
+            number: number,
+            attempt: attempt,
+            trigger: trigger,
+            status: status,
+            conclusion: conclusion,
+            branch: branch,
+            commit: commit,
+            webURL: webURL,
+            createdAt: createdAt,
+            startedAt: startedAt,
+            completedAt: completedAt,
+            actor: actor
+        )
+    }
+
+    func with(status: RunStatus) -> Run {
         Run(
             id: id,
             name: name,

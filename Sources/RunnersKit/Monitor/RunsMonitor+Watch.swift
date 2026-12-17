@@ -9,10 +9,11 @@ extension RunsMonitor {
     /// The first comes at once. A slow snapshot never shortens the wait after it, so the API
     /// is not read back to back. Nothing is fetched until it is asked for, and a failure is an
     /// element rather than the end: the next read tries again. The repositories to check are
-    /// read again only once `rescan` has passed, or after a failure. A run that finishes is
-    /// read once more and stays in the snapshots with how it ended, until a newer run of the
-    /// same workflow on the same branch replaces it. The sequence finishes when the reading
-    /// task is cancelled.
+    /// read again only once `rescan` has passed, or after a failure. A run that drops out of a
+    /// snapshot is read once more: one that finished stays in the snapshots with how it ended,
+    /// until a newer run of the same workflow on the same branch replaces it, and one still in
+    /// a status asked for stays as read for one snapshot. The sequence finishes when the
+    /// reading task is cancelled.
     ///
     /// The finished runs are kept in `finished`, which the reader can clear while it reads, to
     /// leave only the active runs on show.
@@ -86,7 +87,9 @@ final class WatchState: Sendable {
         await snapshot().mapAsync { snapshot in
             let ended = finished.history.withLock { $0.ended(in: snapshot) }
             let latest = await monitor.latest(of: ended, query: query)
-            return finished.history.withLock { $0.record(snapshot, ended: latest) }
+            return finished.history.withLock {
+                $0.record(snapshot, ended: latest, asking: query.statuses)
+            }
         }
     }
 

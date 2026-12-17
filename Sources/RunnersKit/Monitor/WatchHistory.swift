@@ -7,7 +7,9 @@ struct WatchHistory: Sendable {
     private(set) var unfinished: [String: ActiveRun] = [:]
     /// Finished runs still on show.
     private(set) var finished: [ActiveRun] = []
-    /// The last snapshot as it was taken, without the finished runs.
+    /// Runs the last listing missed and a read found in a status asked for.
+    private(set) var missed: Set<String> = []
+    /// The last snapshot with the runs it missed, without the finished runs.
     private(set) var latest: StatusSnapshot?
 
     /// Runs that were unfinished and are not among the snapshot's: they ended, or left the
@@ -22,21 +24,31 @@ struct WatchHistory: Sendable {
     /// Takes in a snapshot and what became of the runs that ended, and gives the snapshot with
     /// the finished runs still on show.
     ///
-    /// A run read as finished goes on show. A run that is gone or not finished yet leaves, and
-    /// a run that could not be read is tried again next time.
+    /// A run read as finished goes on show. A run read in one of the `statuses` asked for did
+    /// not end: the listing missed it, as when it changed status between two requests. It
+    /// shows as read, and is read again if the next listing misses it too. When that read
+    /// finds it in a status asked for again, it leaves: the listing leaves it out on purpose,
+    /// as GitLab's does a pipeline that waits for a manual job. A run that is gone, or not
+    /// finished and in another status, leaves. A run that could not be read is tried again
+    /// next time.
     mutating func record(
         _ snapshot: StatusSnapshot,
-        ended: [(run: ActiveRun, latest: Result<ActiveRun, RunnersError>)]
+        ended: [(run: ActiveRun, latest: Result<ActiveRun, RunnersError>)],
+        asking statuses: [RunStatus] = RunStatus.active
     ) -> StatusSnapshot {
         let retries = ended.compactMap { $0.latest.isRetryable ? $0.run : nil }
-        let justFinished = ended.map(\.latest).successes().filter(\.isFinished)
+        let read = ended.map(\.latest).successes()
+        let missedNow = read.filter { statuses.contains($0.run.status) && !missed.contains($0.id) }
+        let justFinished = read.filter(\.isFinished)
+        let active = snapshot.with(runs: snapshot.runs + missedNow)
         unfinished = Dictionary(
-            (snapshot.runs + retries).map { ($0.id, $0) },
+            (active.runs + retries).map { ($0.id, $0) },
             uniquingKeysWith: { new, _ in new }
         )
-        finished = Self.onShow(finished + justFinished, besides: snapshot.runs)
-        latest = snapshot
-        return snapshot.with(runs: ActiveRun.ordered(snapshot.runs + finished))
+        missed = Set(missedNow.map(\.id))
+        finished = Self.onShow(finished + justFinished, besides: active.runs)
+        latest = active
+        return active.with(runs: ActiveRun.ordered(active.runs + finished))
     }
 
     /// Forgets the finished runs on show and gives the last snapshot without them, or nil

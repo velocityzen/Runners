@@ -57,6 +57,20 @@ struct ETagCacheFileTests {
         #expect(saved[url]?.response.header("link") == "<next>")
     }
 
+    @Test("counts a file of another version as empty, whatever form its entries take")
+    func otherVersion() throws {
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let stored = #"{"version":2,"entries":{"https://api.github.com/x":{"tag":"a"}}}"#
+        try Data(stored.utf8).write(to: file)
+        #expect(try ETagCache.load(from: file).get().count == 0)
+
+        try ETagCache(entries: [url: entry("mine")], now: { Fixtures.now }).save(to: file).get()
+        #expect(try ETagCache.entries(in: file).get()[url]?.etag == "\"mine\"")
+    }
+
     @Test("starts empty without a file, and fails on one it cannot read")
     func unreadable() throws {
         #expect(try ETagCache.entries(in: file).get().isEmpty)

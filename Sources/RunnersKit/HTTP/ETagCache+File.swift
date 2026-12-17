@@ -18,6 +18,12 @@ extension ETagCache {
         let entries: [String: Entry]
     }
 
+    /// The version of a file, read before its entries, which another version can hold in
+    /// another form.
+    struct StoredVersion: Decodable {
+        let version: Int
+    }
+
     /// The cache saved in `file`: empty when there is none yet, a failure when it cannot be
     /// read.
     public static func load(
@@ -40,16 +46,21 @@ extension ETagCache {
     static func entries(in file: URL) -> Result<[URL: Entry], RunnersError> {
         guard FileManager.default.fileExists(atPath: file.path) else { return .success([:]) }
 
-        return Result { try JSONDecoder().decode(Stored.self, from: Data(contentsOf: file)) }
-            .mapError { .cache("\(file.path) is not a response cache: \($0.localizedDescription)") }
-            .map { stored in
-                guard stored.version == Stored.currentVersion else { return [:] }
-                return Dictionary(
-                    stored.entries.compactMap { key, entry in URL(string: key).map { ($0, entry) }
-                    },
-                    uniquingKeysWith: { first, _ in first }
-                )
-            }
+        return Result { () throws -> [String: Entry] in
+            let data = try Data(contentsOf: file)
+            let decoder = JSONDecoder()
+            guard
+                try decoder.decode(StoredVersion.self, from: data).version == Stored.currentVersion
+            else { return [:] }
+            return try decoder.decode(Stored.self, from: data).entries
+        }
+        .mapError { .cache("\(file.path) is not a response cache: \($0.localizedDescription)") }
+        .map { entries in
+            Dictionary(
+                entries.compactMap { key, entry in URL(string: key).map { ($0, entry) } },
+                uniquingKeysWith: { first, _ in first }
+            )
+        }
     }
 
     /// Entries used within ``maxAge``, at most ``capacity`` of them, the most recently used.
