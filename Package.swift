@@ -18,6 +18,7 @@ let package = Package(
         .package(url: "https://github.com/velocityzen/fp-swift-pipe", from: "2.5.0"),
         .package(url: "https://github.com/swiftlang/swift-subprocess", from: "1.0.2"),
         .package(url: "https://github.com/apple/swift-crypto", from: "5.1.1"),
+        .package(url: "https://github.com/velocityzen/hegel-swift", from: "0.53.0"),
     ],
     targets: [
         .target(
@@ -63,6 +64,15 @@ let package = Package(
             dependencies: [
                 "RunnersKit",
                 .product(name: "FPRetry", package: "fp-swift"),
+            ],
+            swiftSettings: callerIsolation
+        ),
+        // Property tests with Hegel. Its engine runs on macOS and Linux, as Runners does.
+        .testTarget(
+            name: "RunnersKitPropertyTests",
+            dependencies: [
+                "RunnersKit",
+                .product(name: "HegelTesting", package: "hegel-swift"),
             ],
             swiftSettings: callerIsolation
         ),

@@ -307,6 +307,12 @@ swift format format --in-place --recursive Sources Tests Package.swift
 swift format lint --strict --recursive Sources Tests Package.swift
 ```
 
+The property tests in `Tests/RunnersKitPropertyTests` use [Hegel](https://hegel.dev). Each test draws many inputs, and Hegel shrinks a failure to the smallest input that shows it. The report ends with a `.hegel(reproducing:)` trait: add it to the test to replay that input. To run the property tests deeper, with new inputs each time:
+
+```bash
+HEGEL_DEFAULT_PROFILE=nightly HEGEL_TEST_CASES_SCALE=50 swift test --filter RunnersKitPropertyTests
+```
+
 CI runs on pushes to `main` and on pull requests. It lints, then builds and tests on macOS 27 and Linux (x86_64, aarch64). [zizmor](https://zizmor.sh) audits workflow changes.
 
 **Releasing:** commit the notes as `release.md`, then tag that commit and push the tag:

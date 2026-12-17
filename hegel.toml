@@ -1,0 +1,13 @@
+# Hegel settings for the property tests in Tests/RunnersKitPropertyTests.
+#
+# On a CI server, Hegel uses its shipped `ci` profile, which is derandomized:
+# every push and pull request sees the same inputs. A scheduled run selects
+# `nightly` with HEGEL_DEFAULT_PROFILE, so each night tries new inputs, and
+# runs deeper with HEGEL_TEST_CASES_SCALE:
+#
+#   HEGEL_DEFAULT_PROFILE=nightly HEGEL_TEST_CASES_SCALE=50 swift test --filter RunnersKitPropertyTests
+#
+# Each test sets its own number of test cases, which overrides a profile's
+# test_cases, so this profile sets none.
+[profiles.nightly]
+derandomize = false

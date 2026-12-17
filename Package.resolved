@@ -1,5 +1,5 @@
 {
-  "originHash" : "df18d267f3fa38e3e31717b7f4259aabc42e52eed55259d2a764d553fe794386",
+  "originHash" : "f03bd426aa76194b174f3e79fdfbb60649c5bbb5f9ac912297e0c213736b1f49",
   "pins" : [
     {
       "identity" : "fp-swift",
@@ -35,6 +35,15 @@
       "state" : {
         "revision" : "31a6fa9dca30114c3f52730c0af9f692fcf2e588",
         "version" : "0.2.1"
+      }
+    },
+    {
+      "identity" : "hegel-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/velocityzen/hegel-swift",
+      "state" : {
+        "revision" : "13ac165b5619d8f506160d26102488dd577b3279",
+        "version" : "0.53.0"
       }
     },
     {
@@ -125,6 +134,15 @@
       "state" : {
         "revision" : "dbe21bd7dfd4ffef8c32588918542a8abfa1b54c",
         "version" : "1.0.2"
+      }
+    },
+    {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax.git",
+      "state" : {
+        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
+        "version" : "604.0.0"
       }
     },
     {

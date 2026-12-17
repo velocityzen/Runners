@@ -4,3 +4,4 @@
 *.xcodeproj
 .env
 *.secrets
+.hegel/
